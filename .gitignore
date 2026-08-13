@@ -1,0 +1,14 @@
+# Environnement Python local
+pc/.venv/
+__pycache__/
+*.pyc
+
+# Reglages personnels (adresse IP, ports, calibrage de ton ecran)
+pc/config.json
+
+# Le mot de passe Wi-Fi est en clair dans ce fichier : ne le publie pas.
+# Le modele a copier est config.example.h, lui bien present dans le depot.
+firmware/AmbilightWemos/config.h
+
+# Sorties de compilation Arduino
+firmware/**/build/

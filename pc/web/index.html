@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ambilight — Wemos D1 mini</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='%234f8dfd'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="dot" id="brand-dot"></span>
+    <h1>Ambilight</h1>
+    <span class="subtitle">Wemos D1 mini · WS2812B</span>
+  </div>
+
+  <div class="topbar-right">
+    <div class="stat"><b id="stat-fps">—</b><span>images/s</span></div>
+    <div class="stat"><b id="stat-leds">—</b><span>LEDs</span></div>
+    <div class="stat"><b id="stat-backend">—</b><span>capture</span></div>
+    <button id="power" class="power">Démarrer</button>
+  </div>
+</header>
+
+<main>
+  <!-- ---------- Aperçu en direct ---------- -->
+  <section class="panel preview-panel">
+    <div class="panel-head">
+      <h2>Aperçu en direct</h2>
+      <span class="hint" id="target">—</span>
+    </div>
+    <div class="preview-wrap">
+      <canvas id="preview" width="960" height="600"></canvas>
+    </div>
+    <p class="banner" id="banner" hidden></p>
+  </section>
+
+  <!-- ---------- Réglages ---------- -->
+  <section class="panel settings-panel">
+    <nav class="tabs" id="tabs">
+      <button class="tab is-active" data-tab="connexion">Connexion</button>
+      <button class="tab" data-tab="ruban">Ruban</button>
+      <button class="tab" data-tab="image">Image</button>
+      <button class="tab" data-tab="test">Test</button>
+    </nav>
+
+    <!-- Connexion -->
+    <div class="tab-page is-active" data-page="connexion">
+      <label class="field">
+        <span>Liaison</span>
+        <select id="transport">
+          <option value="udp">Wi-Fi (UDP)</option>
+          <option value="serial">USB (Adalight)</option>
+        </select>
+      </label>
+
+      <div id="udp-fields">
+        <label class="field">
+          <span>Adresse du Wemos</span>
+          <input type="text" id="host" spellcheck="false" placeholder="ambilight.local">
+        </label>
+        <label class="field">
+          <span>Port UDP</span>
+          <input type="number" id="port" min="1" max="65535">
+        </label>
+      </div>
+
+      <div id="serial-fields" hidden>
+        <label class="field">
+          <span>Port série</span>
+          <input type="text" id="serial_port" list="serial-list" spellcheck="false">
+          <datalist id="serial-list"></datalist>
+        </label>
+      </div>
+
+      <hr>
+
+      <label class="field">
+        <span>Écran capturé</span>
+        <select id="monitor"></select>
+      </label>
+      <label class="field">
+        <span>Images par seconde</span>
+        <input type="number" id="fps" min="10" max="144">
+      </label>
+
+      <p class="note">
+        Le Wemos répond à son IP fixe ou à <code>ambilight.local</code>.
+        Le mode USB donne la latence la plus faible, le Wi-Fi évite le câble.
+      </p>
+    </div>
+
+    <!-- Ruban -->
+    <div class="tab-page" data-page="ruban">
+      <p class="note">
+        Un segment par côté, <b>dans l'ordre du câblage</b>, en partant de la LED
+        reliée à GPIO4. « Inverser » retourne le sens d'un côté.
+      </p>
+
+      <div class="segments" id="segments"></div>
+      <button class="ghost" id="add-segment">+ Ajouter un segment</button>
+
+      <label class="field">
+        <span>Décalage global</span>
+        <input type="number" id="led_offset" min="-500" max="500">
+      </label>
+
+      <div class="total">
+        <span>Total</span>
+        <b id="total-leds">0</b>
+        <span>LEDs — doit être égal à <code>NUM_LEDS</code> dans <code>config.h</code></span>
+      </div>
+    </div>
+
+    <!-- Image -->
+    <div class="tab-page" data-page="image">
+      <div class="slider" data-key="depth" data-min="2" data-max="45" data-scale="0.01" data-format="percent">
+        <label>Profondeur de zone</label>
+      </div>
+      <div class="slider" data-key="inset" data-min="0" data-max="25" data-scale="0.01" data-format="percent">
+        <label>Marge extérieure</label>
+      </div>
+      <div class="slider" data-key="brightness" data-min="0" data-max="100" data-scale="0.01" data-format="percent">
+        <label>Luminosité</label>
+      </div>
+      <div class="slider" data-key="saturation" data-min="50" data-max="250" data-scale="0.01" data-format="ratio">
+        <label>Saturation</label>
+      </div>
+      <div class="slider" data-key="smoothing" data-min="0" data-max="95" data-scale="0.01" data-format="percent">
+        <label>Lissage</label>
+      </div>
+      <div class="slider" data-key="gamma" data-min="10" data-max="35" data-scale="0.1" data-format="ratio">
+        <label>Gamma</label>
+      </div>
+      <div class="slider" data-key="black_threshold" data-min="0" data-max="60" data-scale="1" data-format="raw">
+        <label>Seuil de noir</label>
+      </div>
+      <div class="slider" data-key="min_luma" data-min="0" data-max="80" data-scale="1" data-format="raw">
+        <label>Plancher lumineux</label>
+      </div>
+
+      <label class="switch">
+        <input type="checkbox" id="crop_black_bars">
+        <span class="track"></span>
+        <span>Ignorer les bandes noires des films</span>
+      </label>
+
+      <div class="field">
+        <span>Balance des blancs</span>
+        <div class="wb">
+          <label class="wb-cell r"><b>R</b><input type="number" id="wb0" min="0" max="255"></label>
+          <label class="wb-cell g"><b>V</b><input type="number" id="wb1" min="0" max="255"></label>
+          <label class="wb-cell b"><b>B</b><input type="number" id="wb2" min="0" max="255"></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Test -->
+    <div class="tab-page" data-page="test">
+      <p class="note">
+        Les motifs remplacent l'image de l'écran. Ils servent à retrouver
+        l'ordre du câblage et à vérifier les couleurs.
+      </p>
+      <div class="tests" id="tests">
+        <button data-test="chase"><b>Défilement</b><span>Une LED blanche parcourt le ruban dans l'ordre du câblage.</span></button>
+        <button data-test="sides"><b>Couleurs par côté</b><span>Rouge = segment 1, vert = 2, bleu = 3.</span></button>
+        <button data-test="white"><b>Blanc fixe</b><span>Pour régler la balance des blancs.</span></button>
+        <button data-test="rgb"><b>Cycle RVB</b><span>Si le rouge sort vert, change <code>COLOR_ORDER</code>.</span></button>
+      </div>
+    </div>
+
+    <footer class="panel-foot">
+      <button id="save" class="primary">Sauvegarder</button>
+      <button id="quit" class="ghost danger">Quitter l'Ambilight</button>
+    </footer>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
